@@ -1,32 +1,21 @@
-version: "3.9"
+# docker-compose.yml (mínimo y estable para el curso)
 services:
   mongo:
-    image: mongo:6
+    image: mongo:6.0
     container_name: mongo-techstore
-    ports:
-      - "27017:27017"
+    ports: ["27017:27017"]
     volumes:
       - ../databases/mongo:/docker-entrypoint-initdb.d
-    networks:
-      - bigdata
+    networks: [bigdata]
 
+  # Kafka-compatible con Redpanda (nombre correcto del repo!)
   kafka:
-    image: bitnami/kafka:3.7
+    image: redpandadata/redpanda:v23.3.12
     container_name: kafka-techstore
-    environment:
-      - KAFKA_ENABLE_KRAFT=yes
-      - KAFKA_CFG_PROCESS_ROLES=broker,controller
-      - KAFKA_CFG_NODE_ID=1
-      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@kafka-techstore:9093
-      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093,PLAINTEXT_HOST://:29092
-      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka-techstore:9092,PLAINTEXT_HOST://localhost:29092
-      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
-      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+    command: redpanda start --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --node-id 0 --check=false
     ports:
-      - "29092:29092"
-    networks:
-      - bigdata
+      - "29092:9092"     # bootstrap para clientes Kafka
+    networks: [bigdata]
 
   backend:
     build: ../backend
@@ -36,62 +25,29 @@ services:
       - MONGO_DB=TechStoreDB
       - KAFKA_BOOTSTRAP=kafka-techstore:9092
       - KAFKA_TOPIC=ventas
-    depends_on:
-      - mongo
-      - kafka
-    networks:
-      - bigdata
-    ports:
-      - "8000:8000"
+    depends_on: [mongo, kafka]
+    networks: [bigdata]
+    ports: ["8000:8000"]
 
   frontend:
     build: ../frontend
     container_name: frontend
     environment:
       - API_URL=http://backend:8000
-    depends_on:
-      - backend
-    networks:
-      - bigdata
-    ports:
-      - "8501:8501"
+    depends_on: [backend]
+    networks: [bigdata]
+    ports: ["8501:8501"]
 
   jupyter:
     image: jupyter/scipy-notebook:latest
     container_name: jupyter-lab
     command: start-notebook.sh --NotebookApp.token=''
-    environment:
-      - JUPYTER_ENABLE_LAB=yes
-    ports:
-      - "8888:8888"
+    environment: ["JUPYTER_ENABLE_LAB=yes"]
+    ports: ["8888:8888"]
     volumes:
       - ../notebooks:/home/jovyan/work
-    depends_on:
-      - mongo
-      - kafka
-    networks:
-      - bigdata
-
-  spark:
-    image: bitnami/spark:3.5
-    container_name: spark-techstore
-    environment:
-      - SPARK_MODE=master
-    ports:
-      - "8080:8080"
-    networks:
-      - bigdata
-
-  spark-worker:
-    image: bitnami/spark:3.5
-    container_name: spark-worker-techstore
-    environment:
-      - SPARK_MODE=worker
-      - SPARK_MASTER_URL=spark://spark-techstore:7077
-    depends_on:
-      - spark
-    networks:
-      - bigdata
+    depends_on: [mongo, kafka]
+    networks: [bigdata]
 
 networks:
   bigdata:
