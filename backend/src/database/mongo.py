@@ -1,0 +1,12 @@
+import os
+from pymongo import MongoClient
+
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://mongo-techstore:27017/")
+DB_NAME = os.getenv("MONGO_DB", "TechStoreDB")
+_client = None
+
+def get_db():
+    global _client
+    if _client is None:
+        _client = MongoClient(MONGO_URI)
+    return _client[DB_NAME]

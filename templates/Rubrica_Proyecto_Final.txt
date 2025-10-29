@@ -1,0 +1,1 @@
+Arquitectura 30%, Pipeline 25%, Seguridad 15%, Monitoreo 15%, Storytelling 15%
